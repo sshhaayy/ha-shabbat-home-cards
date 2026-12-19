@@ -1,0 +1,104 @@
+# ==============================================================================
+# AC Countdown Timer Package (ac_countdown_timer.yaml)
+# ==============================================================================
+# Generic, plug-and-play Home Assistant package for `custom:ac-timer-clock-card`.
+#
+# Notes:
+#   - Uses `script.shabbat_ac_apply_state` (included in `shabbat_ac_clock.yaml`)
+#     for HVAC/temp/fan mapping, or you can call `climate.*` directly.
+#   - Automatically skips execution during Shabbat/Yom Tov when
+#     `binary_sensor.jewish_calendar_issur_melacha_in_effect` is `on`.
+#   - Replace `climate.living_room_ac` with your own climate entity ID.
+# ==============================================================================
+
+timer:
+  ac_countdown:
+    name: "AC Countdown Timer"
+    duration: "01:00:00"
+    restore: true
+    icon: mdi:timer-outline
+
+input_select:
+  ac_timer_action:
+    name: "AC Timer Action"
+    options:
+      - "הפעל עכשיו וכבה בסיום"
+      - "כבה בסיום"
+      - "הדלק בסיום"
+    initial: "הפעל עכשיו וכבה בסיום"
+    icon: mdi:play-pause
+
+  ac_timer_hvac_mode:
+    name: "AC Timer HVAC Mode"
+    options:
+      - "קירור"
+      - "חימום"
+      - "אוורור"
+    initial: "קירור"
+    icon: mdi:air-conditioner
+
+  ac_timer_fan_mode:
+    name: "AC Timer Fan Mode"
+    options:
+      - "נמוך"
+      - "בינוני"
+      - "גבוה"
+      - "טורבו"
+    initial: "בינוני"
+    icon: mdi:fan
+
+input_number:
+  ac_timer_temp:
+    name: "AC Timer Temperature"
+    min: 16
+    max: 30
+    step: 1
+    initial: 23
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer
+
+automation:
+  - id: ac_countdown_timer
+    alias: "AC Countdown Timer Controller"
+    mode: restart
+    trigger:
+      - platform: event
+        event_type: timer.started
+        event_data:
+          entity_id: timer.ac_countdown
+        id: started
+      - platform: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.ac_countdown
+        id: finished
+    condition:
+      - condition: state
+        entity_id: binary_sensor.jewish_calendar_issur_melacha_in_effect
+        state: "off"
+    action:
+      - variables:
+          act: "{{ states('input_select.ac_timer_action') }}"
+          target_on: >-
+            {% if trigger.id == 'started' %}
+              {{ act == 'הפעל עכשיו וכבה בסיום' }}
+            {% else %}
+              {{ act == 'הדלק בסיום' }}
+            {% endif %}
+          should_act: >-
+            {% if trigger.id == 'started' %}
+              {{ act == 'הפעל עכשיו וכבה בסיום' }}
+            {% else %}
+              true
+            {% endif %}
+      - if:
+          - condition: template
+            value_template: "{{ should_act }}"
+        then:
+          - service: script.shabbat_ac_apply_state
+            data:
+              target_on: "{{ target_on }}"
+              hvac_label: "{{ states('input_select.ac_timer_hvac_mode') }}"
+              temperature: "{{ states('input_number.ac_timer_temp') | int(23) }}"
+              fan_label: "{{ states('input_select.ac_timer_fan_mode') }}"
+              climate_entity: "climate.living_room_ac"  # Replace with your climate entity

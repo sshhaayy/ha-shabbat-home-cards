@@ -1,0 +1,172 @@
+# ==============================================================================
+# Shabbat AC Clock Package (shabbat_ac_clock.yaml)
+# ==============================================================================
+# Generic, plug-and-play Home Assistant package for `custom:shabbat-clock-card`.
+#
+# Prerequisites:
+#   1. Enable the built-in "Jewish Calendar" integration so that
+#      `binary_sensor.jewish_calendar_issur_melacha_in_effect` exists.
+#   2. Replace `climate.living_room_ac` below with your own climate entity ID
+#      (or create a template/alias for your AC entity).
+# ==============================================================================
+
+input_boolean:
+  shabbat_ac_enabled:
+    name: "Shabbat AC Clock Enabled"
+    icon: mdi:calendar-clock
+
+input_text:
+  shabbat_ac_pins:
+    name: "Shabbat AC 48-Pin Schedule"
+    max: 48
+    pattern: "^[01]{48}$"
+    initial: "000000000000000000000000000000000000000000000000"
+    icon: mdi:clock-outline
+
+input_select:
+  shabbat_ac_clock_mode:
+    name: "Shabbat AC Clock Mode"
+    options:
+      - "שעון אוטומטי"
+      - "דלוק קבוע"
+      - "כבוי קבוע"
+    initial: "שעון אוטומטי"
+    icon: mdi:tune
+
+  shabbat_ac_hvac_mode:
+    name: "Shabbat AC HVAC Mode"
+    options:
+      - "קירור"
+      - "חימום"
+      - "אוורור"
+    initial: "קירור"
+    icon: mdi:air-conditioner
+
+  shabbat_ac_fan_mode:
+    name: "Shabbat AC Fan Mode"
+    options:
+      - "נמוך"
+      - "בינוני"
+      - "גבוה"
+      - "טורבו"
+    initial: "בינוני"
+    icon: mdi:fan
+
+input_number:
+  shabbat_ac_temp:
+    name: "Shabbat AC Temperature"
+    min: 16
+    max: 30
+    step: 1
+    initial: 23
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer
+
+script:
+  shabbat_ac_apply_state:
+    alias: "Apply AC State (Shabbat / Timer)"
+    mode: restart
+    fields:
+      target_on:
+        description: "Whether the AC should be ON (true) or OFF (false)"
+        example: true
+      hvac_label:
+        description: "Hebrew HVAC label (קירור / חימום / אוורור)"
+        example: "קירור"
+      temperature:
+        description: "Target temperature in Celsius"
+        example: 23
+      fan_label:
+        description: "Hebrew fan label (נמוך / בינוני / גבוה / טורבו)"
+        example: "בינוני"
+      climate_entity:
+        description: "Target climate entity ID"
+        example: "climate.living_room_ac"
+    sequence:
+      - variables:
+          ac_entity: "{{ climate_entity | default('climate.living_room_ac') }}"
+          hvac_map:
+            "קירור": "cool"
+            "חימום": "heat"
+            "אוורור": "fan_only"
+          fan_map:
+            "נמוך": "low"
+            "בינוני": "medium"
+            "גבוה": "high"
+            "טורבו": "turbo"
+          ha_hvac: "{{ hvac_map.get(hvac_label | default('קירור'), 'cool') }}"
+          ha_fan: "{{ fan_map.get(fan_label | default('בינוני'), 'medium') }}"
+          target_temp: "{{ temperature | default(23) | int }}"
+      - if:
+          - condition: template
+            value_template: "{{ target_on | bool }}"
+        then:
+          - service: climate.set_hvac_mode
+            target:
+              entity_id: "{{ ac_entity }}"
+            data:
+              hvac_mode: "{{ ha_hvac }}"
+          - if:
+              - condition: template
+                value_template: "{{ ha_hvac != 'fan_only' }}"
+            then:
+              - service: climate.set_temperature
+                target:
+                  entity_id: "{{ ac_entity }}"
+                data:
+                  temperature: "{{ target_temp }}"
+          - service: climate.set_fan_mode
+            target:
+              entity_id: "{{ ac_entity }}"
+            data:
+              fan_mode: "{{ ha_fan }}"
+        else:
+          - service: climate.turn_off
+            target:
+              entity_id: "{{ ac_entity }}"
+
+automation:
+  - id: shabbat_ac_schedule
+    alias: "Shabbat AC 48-Pin Clock Schedule"
+    mode: restart
+    trigger:
+      - platform: time_pattern
+        minutes: "/30"
+      - platform: state
+        entity_id:
+          - binary_sensor.jewish_calendar_issur_melacha_in_effect
+          - input_boolean.shabbat_ac_enabled
+          - input_select.shabbat_ac_clock_mode
+          - input_text.shabbat_ac_pins
+          - input_select.shabbat_ac_hvac_mode
+          - input_number.shabbat_ac_temp
+          - input_select.shabbat_ac_fan_mode
+    condition:
+      - condition: state
+        entity_id: binary_sensor.jewish_calendar_issur_melacha_in_effect
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.shabbat_ac_enabled
+        state: "on"
+    action:
+      - variables:
+          pins: "{{ states('input_text.shabbat_ac_pins') }}"
+          mode: "{{ states('input_select.shabbat_ac_clock_mode') }}"
+          slot: "{{ now().hour * 2 + (1 if now().minute >= 30 else 0) }}"
+          should_be_on: >-
+            {% if mode == 'דלוק קבוע' %}
+              true
+            {% elif mode == 'כבוי קבוע' %}
+              false
+            {% elif pins | length == 48 %}
+              {{ pins[slot] == '1' }}
+            {% else %}
+              false
+            {% endif %}
+      - service: script.shabbat_ac_apply_state
+        data:
+          target_on: "{{ should_be_on }}"
+          hvac_label: "{{ states('input_select.shabbat_ac_hvac_mode') }}"
+          temperature: "{{ states('input_number.shabbat_ac_temp') | int(23) }}"
+          fan_label: "{{ states('input_select.shabbat_ac_fan_mode') }}"
+          climate_entity: "climate.living_room_ac"  # Replace with your climate entity

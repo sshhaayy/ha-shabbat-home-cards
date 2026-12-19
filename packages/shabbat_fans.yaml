@@ -1,0 +1,133 @@
+# ==============================================================================
+# Shabbat Ceiling Fans Schedule Package (shabbat_fans.yaml)
+# ==============================================================================
+# Generic example Home Assistant package for automating ceiling fans across
+# 4 Shabbat periods: Erev Shabbat, Night, Morning, and Noon.
+#
+# Replace `fan.bedroom_ceiling_fan` and `fan.kids_ceiling_fan` with your own
+# `fan.*` entity IDs.
+# ==============================================================================
+
+input_boolean:
+  shabbat_fans_enabled:
+    name: "Shabbat Fans Schedule Enabled"
+    icon: mdi:fan-clock
+
+input_select:
+  shabbat_fan_bedroom_erev:
+    name: "Bedroom Fan — Erev Shabbat"
+    options: ["ללא שינוי", "כבוי", "נמוך", "בינוני", "גבוה"]
+    initial: "ללא שינוי"
+  shabbat_fan_bedroom_night:
+    name: "Bedroom Fan — Night"
+    options: ["ללא שינוי", "כבוי", "נמוך", "בינוני", "גבוה"]
+    initial: "נמוך"
+  shabbat_fan_bedroom_morning:
+    name: "Bedroom Fan — Morning"
+    options: ["ללא שינוי", "כבוי", "נמוך", "בינוני", "גבוה"]
+    initial: "כבוי"
+  shabbat_fan_bedroom_noon:
+    name: "Bedroom Fan — Noon"
+    options: ["ללא שינוי", "כבוי", "נמוך", "בינוני", "גבוה"]
+    initial: "בינוני"
+
+  shabbat_fan_kids_erev:
+    name: "Kids Room Fan — Erev Shabbat"
+    options: ["ללא שינוי", "כבוי", "נמוך", "בינוני", "גבוה"]
+    initial: "ללא שינוי"
+  shabbat_fan_kids_night:
+    name: "Kids Room Fan — Night"
+    options: ["ללא שינוי", "כבוי", "נמוך", "בינוני", "גבוה"]
+    initial: "נמוך"
+  shabbat_fan_kids_morning:
+    name: "Kids Room Fan — Morning"
+    options: ["ללא שינוי", "כבוי", "נמוך", "בינוני", "גבוה"]
+    initial: "כבוי"
+  shabbat_fan_kids_noon:
+    name: "Kids Room Fan — Noon"
+    options: ["ללא שינוי", "כבוי", "נמוך", "בינוני", "גבוה"]
+    initial: "בינוני"
+
+script:
+  shabbat_apply_single_fan:
+    alias: "Apply Single Shabbat Fan Setting"
+    mode: parallel
+    fields:
+      fan_entity:
+        description: "Target fan entity ID"
+        example: "fan.bedroom_ceiling_fan"
+      setting:
+        description: "ללא שינוי / כבוי / נמוך / בינוני / גבוה"
+        example: "נמוך"
+    sequence:
+      - if:
+          - condition: template
+            value_template: "{{ setting == 'כבוי' }}"
+        then:
+          - service: fan.turn_off
+            target:
+              entity_id: "{{ fan_entity }}"
+        else:
+          - if:
+              - condition: template
+                value_template: "{{ setting in ['נמוך', 'בינוני', 'גבוה'] }}"
+            then:
+              - variables:
+                  pct_map:
+                    "נמוך": 33
+                    "בינוני": 66
+                    "גבוה": 100
+              - service: fan.set_percentage
+                target:
+                  entity_id: "{{ fan_entity }}"
+                data:
+                  percentage: "{{ pct_map.get(setting, 50) }}"
+
+  shabbat_apply_fans:
+    alias: "Apply Shabbat Fans for Current Period"
+    mode: restart
+    fields:
+      period:
+        description: "erev | night | morning | noon"
+        example: "night"
+    sequence:
+      - variables:
+          p: "{{ period | default('night') }}"
+      - service: script.shabbat_apply_single_fan
+        data:
+          fan_entity: "fan.bedroom_ceiling_fan"  # Replace with your fan entity
+          setting: "{{ states('input_select.shabbat_fan_bedroom_' ~ p) }}"
+      - service: script.shabbat_apply_single_fan
+        data:
+          fan_entity: "fan.kids_ceiling_fan"  # Replace with your fan entity
+          setting: "{{ states('input_select.shabbat_fan_kids_' ~ p) }}"
+
+automation:
+  - id: shabbat_fans_schedule
+    alias: "Shabbat Fans Period Schedule"
+    mode: restart
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.jewish_calendar_issur_melacha_in_effect
+        to: "on"
+        id: erev
+      - platform: time
+        at: "22:30:00"
+        id: night
+      - platform: time
+        at: "08:00:00"
+        id: morning
+      - platform: time
+        at: "13:30:00"
+        id: noon
+    condition:
+      - condition: state
+        entity_id: binary_sensor.jewish_calendar_issur_melacha_in_effect
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.shabbat_fans_enabled
+        state: "on"
+    action:
+      - service: script.shabbat_apply_fans
+        data:
+          period: "{{ trigger.id }}"
