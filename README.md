@@ -163,3 +163,15 @@ Copy the desired `.yaml` files into your Home Assistant `config/packages/` folde
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+---
+
+## v2.0.0 — Tabbed Shabbat Clocks & Relative Shabbat Rules
+
+Two new cards and a v2 upgrade to `custom:shabbat-clock-card` were added:
+
+- **`custom:shabbat-lights-clock-card`** (`src/shabbat-lights-clock-card.js`): 48-pin multi-mode dial (`0=כבוי`, `1=בוקר`, `2=צהריים`, `3=ערב`, `4=לילה`) with tabs for **שעון | מצבים (1–4) | זמנים יחסיים**.
+- **`custom:shabbat-fans-clock-card`** (`src/shabbat-fans-clock-card.js`): Dual-ring 48-pin dial (outer: fan speed, inner: fan light) with tabs for **חדר 1 | חדר 2 | חדר 3 | סיכום | זמנים יחסיים** (`room1`, `room2`, `room3`).
+- **`custom:shabbat-clock-card` v2** (`src/shabbat-clock-card.js`): Upgraded to support `0=כבוי`, `1..3=פרופילים` with tabs for **שעון | פרופילים ומעלות | זמנים יחסיים**, backwards compatible with legacy `0`/`1`.
+
+Relative rules (`pre_in` / לפני כניסת שבת, `pre_out` / לפני צאת שבת, `post_out` / אחרי צאת שבת) read `sensor.jewish_calendar_upcoming_candle_lighting_2` and `sensor.jewish_calendar_upcoming_havdalah_2` and render visually on the dial.
