@@ -1263,6 +1263,16 @@ class ShabbatClockCard extends HTMLElement {
     this._brush = '1';
     this._dragging = false;
     this._draftPins = null;
+    this._lastSig = null;
+    this._pendingRender = false;
+    this.shadowRoot.addEventListener('focusout', () => {
+      if (this._pendingRender && !this._dragging) {
+        this._pendingRender = false;
+        setTimeout(() => {
+          if (!this._isEditingControl()) this._render();
+        }, 0);
+      }
+    });
   }
 
   setConfig(config) {
@@ -1290,9 +1300,39 @@ class ShabbatClockCard extends HTMLElement {
     return 8;
   }
 
+  _isEditingControl() {
+    const tag = this.shadowRoot?.activeElement?.tagName;
+    return tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
+  }
+
+  _stateSignature(hass) {
+    const states = hass?.states || {};
+    const ids = [
+      this._config.pins_entity,
+      this._config.enabled_entity,
+      this._config.clock_mode_entity,
+      this._config.hvac_entity,
+      this._config.temp_entity,
+      this._config.fan_entity,
+      this._config.profiles_entity,
+      this._config.rel_entity,
+      this._config.candle_entity,
+      this._config.havdalah_entity,
+    ];
+    if (this._config.climate_entity) ids.push(this._config.climate_entity);
+    return ids.map((id) => `${id}=${states[id]?.state ?? ''}`).join('|');
+  }
+
   set hass(hass) {
     this._hass = hass;
-    if (!this._dragging) this._render();
+    const sig = this._stateSignature(hass);
+    if (this._lastSig === sig) return;
+    if (this._dragging || this._isEditingControl()) {
+      this._pendingRender = true;
+      return;
+    }
+    this._lastSig = sig;
+    this._render();
   }
 
   _getPins() {
@@ -1432,6 +1472,8 @@ class ShabbatClockCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
+    this._lastSig = this._stateSignature(this._hass);
+    this._pendingRender = false;
     const pins = this._getPins();
     const prof = this._getProfiles();
     const rules = this._getRules();
@@ -1677,6 +1719,16 @@ class ShabbatFansClockCard extends HTMLElement {
     this._dragging = false;
     this._draftFan = null;
     this._draftLight = null;
+    this._lastSig = null;
+    this._pendingRender = false;
+    this.shadowRoot.addEventListener('focusout', () => {
+      if (this._pendingRender && !this._dragging) {
+        this._pendingRender = false;
+        setTimeout(() => {
+          if (!this._isEditingControl()) this._render();
+        }, 0);
+      }
+    });
   }
 
   setConfig(config) {
@@ -1698,9 +1750,33 @@ class ShabbatFansClockCard extends HTMLElement {
     return 8;
   }
 
+  _isEditingControl() {
+    const tag = this.shadowRoot?.activeElement?.tagName;
+    return tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
+  }
+
+  _stateSignature(hass) {
+    const states = hass?.states || {};
+    const ids = [
+      this._config.enabled_entity,
+      this._config.rel_entity,
+      this._config.candle_entity,
+      this._config.havdalah_entity,
+      ...ROOMS.flatMap((r) => [r.fanPins, r.lightPins]),
+    ];
+    return ids.map((id) => `${id}=${states[id]?.state ?? ''}`).join('|');
+  }
+
   set hass(hass) {
     this._hass = hass;
-    if (!this._dragging) this._render();
+    const sig = this._stateSignature(hass);
+    if (this._lastSig === sig) return;
+    if (this._dragging || this._isEditingControl()) {
+      this._pendingRender = true;
+      return;
+    }
+    this._lastSig = sig;
+    this._render();
   }
 
   _room(id) {
@@ -1805,6 +1881,8 @@ class ShabbatFansClockCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
+    this._lastSig = this._stateSignature(this._hass);
+    this._pendingRender = false;
     const enabled = this._hass.states[this._config.enabled_entity]?.state === 'on';
     const rules = this._getRules();
     const times = this._getShabbatTimes();
@@ -2129,6 +2207,16 @@ class ShabbatLightsClockCard extends HTMLElement {
     this._dragging = false;
     this._draftPins = null;
     this._rendered = false;
+    this._lastSig = null;
+    this._pendingRender = false;
+    this.shadowRoot.addEventListener('focusout', () => {
+      if (this._pendingRender && !this._dragging) {
+        this._pendingRender = false;
+        setTimeout(() => {
+          if (!this._isEditingControl()) this._render();
+        }, 0);
+      }
+    });
   }
 
   setConfig(config) {
@@ -2150,11 +2238,36 @@ class ShabbatLightsClockCard extends HTMLElement {
     return 8;
   }
 
+  _isEditingControl() {
+    const tag = this.shadowRoot?.activeElement?.tagName;
+    return tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
+  }
+
+  _stateSignature(hass) {
+    const states = hass?.states || {};
+    const ids = [
+      this._config.pins_entity,
+      this._config.rel_entity,
+      this._config.candle_entity,
+      this._config.havdalah_entity,
+      'binary_sensor.jewish_calendar_issur_melacha_in_effect_2',
+      ...LIGHT_MODES.slice(1).flatMap((m) =>
+        LIGHT_ZONES.map((z) => `input_boolean.shabbat_p${m.id}_${z.key}`)
+      ),
+    ];
+    return ids.map((id) => `${id}=${states[id]?.state ?? ''}`).join('|');
+  }
+
   set hass(hass) {
     this._hass = hass;
-    if (!this._dragging) {
-      this._render();
+    const sig = this._stateSignature(hass);
+    if (this._lastSig === sig) return;
+    if (this._dragging || this._isEditingControl()) {
+      this._pendingRender = true;
+      return;
     }
+    this._lastSig = sig;
+    this._render();
   }
 
   _getPins() {
@@ -2301,6 +2414,8 @@ class ShabbatLightsClockCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
+    this._lastSig = this._stateSignature(this._hass);
+    this._pendingRender = false;
     const pins = this._getPins();
     const rules = this._getRules();
     const times = this._getShabbatTimes();

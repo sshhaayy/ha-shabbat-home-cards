@@ -103,6 +103,16 @@ class ShabbatLightsClockCard extends HTMLElement {
     this._dragging = false;
     this._draftPins = null;
     this._rendered = false;
+    this._lastSig = null;
+    this._pendingRender = false;
+    this.shadowRoot.addEventListener('focusout', () => {
+      if (this._pendingRender && !this._dragging) {
+        this._pendingRender = false;
+        setTimeout(() => {
+          if (!this._isEditingControl()) this._render();
+        }, 0);
+      }
+    });
   }
 
   setConfig(config) {
@@ -124,11 +134,36 @@ class ShabbatLightsClockCard extends HTMLElement {
     return 8;
   }
 
+  _isEditingControl() {
+    const tag = this.shadowRoot?.activeElement?.tagName;
+    return tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
+  }
+
+  _stateSignature(hass) {
+    const states = hass?.states || {};
+    const ids = [
+      this._config.pins_entity,
+      this._config.rel_entity,
+      this._config.candle_entity,
+      this._config.havdalah_entity,
+      'binary_sensor.jewish_calendar_issur_melacha_in_effect_2',
+      ...LIGHT_MODES.slice(1).flatMap((m) =>
+        LIGHT_ZONES.map((z) => `input_boolean.shabbat_p${m.id}_${z.key}`)
+      ),
+    ];
+    return ids.map((id) => `${id}=${states[id]?.state ?? ''}`).join('|');
+  }
+
   set hass(hass) {
     this._hass = hass;
-    if (!this._dragging) {
-      this._render();
+    const sig = this._stateSignature(hass);
+    if (this._lastSig === sig) return;
+    if (this._dragging || this._isEditingControl()) {
+      this._pendingRender = true;
+      return;
     }
+    this._lastSig = sig;
+    this._render();
   }
 
   _getPins() {
@@ -275,6 +310,8 @@ class ShabbatLightsClockCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
+    this._lastSig = this._stateSignature(this._hass);
+    this._pendingRender = false;
     const pins = this._getPins();
     const rules = this._getRules();
     const times = this._getShabbatTimes();
