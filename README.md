@@ -2,7 +2,7 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=flat-square)](https://github.com/hacs/integration)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
-[![Cards](https://img.shields.io/badge/Cards-3-blue.svg?style=flat-square)](#included-cards--%D7%94%D7%9B%D7%A8%D7%98%D7%99%D7%A1%D7%99%D7%9D-%D7%91%D7%97%D7%91%D7%99%D7%9C%D7%94)
+[![Cards](https://img.shields.io/badge/Cards-5-blue.svg?style=flat-square)](#included-cards--%D7%94%D7%9B%D7%A8%D7%98%D7%99%D7%A1%D7%99%D7%9D-%D7%91%D7%97%D7%91%D7%99%D7%9C%D7%94)
 
 Zero-dependency, RTL Hebrew & English (`language: "he" | "en"`) custom Lovelace cards for Home Assistant, inspired by classic mechanical Shabbat clocks, countdown AC timers, and smart ceiling fans.
 
@@ -16,7 +16,9 @@ Zero-dependency, RTL Hebrew & English (`language: "he" | "en"`) custom Lovelace 
 
 | Card Type | Description (EN) | תיאור (HE) |
 |---|---|---|
-| `custom:shabbat-clock-card` | 24-hour 48-pin mechanical Shabbat & daily timer dial with click/drag pin editing, presets (Summer/Winter), HVAC mode, temperature, and fan speed controls. | שעון שבת מכני 24 שעות עם 48 פינים הניתנים ללחיצה וגרירה, תבניות (שבת קיץ/חורף), שליטה במצב פעולה, טמפרטורה ועוצמת אוורור. |
+| `custom:shabbat-lights-clock-card` | 48-pin multi-mode Shabbat lights dial (`0=Off`, `1=Morning`, `2=Noon`, `3=Evening`, `4=Night`) with a 6-zone matrix tab and relative Shabbat time rules (`pre_in`, `pre_out`, `post_out`). | שעון תאורה לשבת עם 48 פינים בצבעים לפי מצבים (בוקר/צהריים/ערב/לילה), לשונית מטריצת אזורים (6 אזורים) ולשונית זמנים יחסיים לשבת. |
+| `custom:shabbat-fans-clock-card` | Dual-ring 48-pin ceiling fans + fan lights dial per room (outer: fan speed, inner: light), 24h summary tab, and per-room relative Shabbat rules. | שעון מאווררים ותאורה כפול-טבעת לכל חדר (טבעת חיצונית: מהירות מאוורר, פנימית: אור), סיכום 24 שעות וכללים יחסיים לפי חדר. |
+| `custom:shabbat-clock-card` | 24-hour 48-pin mechanical Shabbat AC dial (v2: 3 customizable profiles + temperatures + relative Shabbat rules; backwards-compatible with `0`/`1`). | שעון שבת מכני 24 שעות עם 48 פינים למזגן (v2: 3 פרופילי מעלות/מצב/אוורור וזמנים יחסיים לשבת; תאימות לאחור ל־`0`/`1`). |
 | `custom:ac-timer-clock-card` | 0–180 minute mechanical countdown dial backed by a native HA `timer.*` entity, live `HH:MM:SS` readout, end-time display, quick chips, and action modes. | חוגת טיימר מכנית (0–180 דקות) מבוססת ישות `timer.*` מובנית, תצוגת ספירה לאחור ושעת סיום, קיצורי דרך ובחירת פעולת סיום. |
 | `custom:ceiling-fan-card` | Animated spinning SVG ceiling fan (1–6 speeds, forward/reverse direction, oscillation, breeze/nature modes) + color-temperature light slider & presets. | כרטיס מאוורר תקרה מונפש (1–6 מהירויות, כיוון קיץ/חורף, סיבוב, מצבי רוח) + שליטה בבהירות וטמפרטורת צבע של התאורה. |
 
@@ -175,3 +177,14 @@ Two new cards and a v2 upgrade to `custom:shabbat-clock-card` were added:
 - **`custom:shabbat-clock-card` v2** (`src/shabbat-clock-card.js`): Upgraded to support `0=כבוי`, `1..3=פרופילים` with tabs for **שעון | פרופילים ומעלות | זמנים יחסיים**, backwards compatible with legacy `0`/`1`.
 
 Relative rules (`pre_in` / לפני כניסת שבת, `pre_out` / לפני צאת שבת, `post_out` / אחרי צאת שבת) read `sensor.jewish_calendar_upcoming_candle_lighting_2` and `sensor.jewish_calendar_upcoming_havdalah_2` and render visually on the dial.
+
+### Showcase Screenshots (v2.0.0) / צילומי מסך לאפשרויות ולזמנים היחסיים
+
+#### `custom:shabbat-lights-clock-card`
+![Shabbat Lights Clock Card — 48-Pin Modes, Zone Matrix & Relative Times](images/shabbat-lights-clock-card.png)
+
+#### `custom:shabbat-fans-clock-card`
+![Shabbat Fans & Lights Clock Card — Dual-Ring Dial, Summary & Relative Times](images/shabbat-fans-clock-card.png)
+
+#### `custom:shabbat-clock-card` v2
+![Shabbat AC Clock Card v2 — Multi-Profile Dial, Temperatures & Relative Times](images/shabbat-ac-v2-card.png)
